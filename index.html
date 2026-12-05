@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeGate · 编程导航集合口</title>
+<style>
+/* SECTION: base */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+:root {
+  --bg: #05070a;
+  --panel: rgba(10, 16, 20, 0.82);
+  --panel-solid: #0b1216;
+  --line: rgba(0, 255, 156, 0.16);
+  --line-strong: rgba(0, 255, 156, 0.42);
+  --green: #00ff9c;
+  --green-dim: #16c784;
+  --text: #d7f7ea;
+  --muted: #7e9a92;
+  --danger: #ff5f6d;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, "Courier New", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* SECTION: code-rain canvas */
+#rain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 1.1s ease;
+  pointer-events: none;
+}
+body.is-unlocked #rain { opacity: 1; }
+
+/* SECTION: login gate */
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(0, 255, 156, 0.13), transparent 70%),
+    radial-gradient(700px 460px at 90% 110%, rgba(22, 199, 132, 0.10), transparent 70%),
+    #05070a;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+#gate.is-closed {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gate-card {
+  width: 100%;
+  max-width: 430px;
+  min-width: 0;
+  background: linear-gradient(180deg, rgba(12, 20, 24, 0.96), rgba(7, 11, 14, 0.98));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 26px 24px 24px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+  position: relative;
+  overflow: hidden;
+}
+.gate-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  opacity: 0.85;
+}
+
+.gate-boot {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--muted);
+  margin: 0 0 18px;
+  word-break: break-all;
+}
+.gate-boot b { color: var(--green); font-weight: 600; }
+
+.gate-title {
+  margin: 0 0 6px;
+  font-family: var(--mono);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: #eafff6;
+}
+.gate-sub {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.field { margin-bottom: 14px; min-width: 0; }
+.field label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--green-dim);
+  margin-bottom: 7px;
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  font-family: var(--mono);
+  font-size: 16px;
+  color: #eafff6;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(0, 255, 156, 0.22);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  caret-color: var(--green);
+}
+.field input::placeholder { color: #4c635c; }
+.field input:focus {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px rgba(0, 255, 156, 0.10);
+}
+
+.btn-enter {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  color: #04120c;
+  background: linear-gradient(180deg, #3dffbe, var(--green-dim));
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+  transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  box-shadow: 0 10px 26px rgba(0, 255, 156, 0.18);
+}
+.btn-enter:hover { filter: brightness(1.08); }
+.btn-enter:active { transform: translateY(1px) scale(0.995); }
+
+.gate-msg {
+  min-height: 20px;
+  margin: 12px 0 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--danger);
+  word-break: break-all;
+}
+.gate-msg.is-ok { color: var(--green); }
+
+.gate-foot {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(0, 255, 156, 0.14);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #5c756d;
+  line-height: 1.8;
+  word-break: break-all;
+}
+
+.shake { animation: shake 0.42s ease; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+/* SECTION: site shell */
+#site {
+  position: relative;
+  z-index: 10;
+  min-height: 100%;
+  opacity: 0;
+  transition: opacity 0.9s ease 0.25s;
+}
+body.is-unlocked #site { opacity: 1; }
+
+.wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 26px 20px 64px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 15px;
+  color: #04120c;
+  background: linear-gradient(150deg, #58ffc6, var(--green-dim));
+}
+.brand-txt { min-width: 0; }
+.brand-txt h1 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.brand-txt p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.user-chip {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--green);
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(0, 255, 156, 0.06);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn-ghost {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 7px 13px;
+  min-height: 34px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.btn-ghost:hover { color: var(--green); border-color: var(--line-strong); }
+
+/* SECTION: search + filters */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 22px 0 6px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.search-box span {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--green-dim);
+  pointer-events: none;
+}
+#search {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px 0 34px;
+  font-size: 16px;
+  font-family: var(--mono);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+}
+#search:focus { border-color: var(--line-strong); }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.chip {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 36px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+.chip:hover { color: var(--text); border-color: var(--line-strong); }
+.chip.is-active {
+  color: #04120c;
+  background: var(--green);
+  border-color: var(--green);
+  font-weight: 700;
+}
+
+.count-line {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #6c877f;
+  margin: 14px 0 0;
+}
+
+/* SECTION: link grid */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(258px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.card {
+  display: flex;
+  gap: 12px;
+  padding: 15px 15px 14px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 13px;
+  backdrop-filter: blur(6px);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  position: relative;
+}
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  background: rgba(14, 24, 28, 0.92);
+  outline: none;
+}
+.card::after {
+  content: "↗";
+  position: absolute;
+  top: 12px;
+  right: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: rgba(0, 255, 156, 0.35);
+}
+
+.card-icon {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--green);
+  background: rgba(0, 255, 156, 0.08);
+  border: 1px solid var(--line);
+}
+
+.card-body { min-width: 0; flex: 1 1 auto; }
+.card-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin: 0 0 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0 0 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  color: var(--green-dim);
+  background: rgba(0, 255, 156, 0.07);
+  border-radius: 5px;
+  padding: 2px 7px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  padding: 44px 16px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px dashed rgba(0, 255, 156, 0.22);
+  border-radius: 13px;
+}
+
+.foot {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #5c756d;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  justify-content: space-between;
+}
+
+@media (max-width: 560px) {
+  .wrap { padding: 18px 14px 48px; }
+  .brand-txt h1 { font-size: 15px; }
+  .gate-card { padding: 22px 18px 20px; border-radius: 14px; }
+  .grid { grid-template-columns: 1fr; gap: 11px; }
+  .topbar-right { width: 100%; margin-left: 0; }
+  .user-chip { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- SECTION: rain -->
+<canvas id="rain" aria-hidden="true"></canvas>
+
+<!-- SECTION: gate -->
+<div id="gate">
+  <div class="gate-card" id="gateCard">
+    <p class="gate-boot">&gt; codegate --auth<br>&gt; 安全校验进程已启动 <b>[等待凭据]</b></p>
+    <h2 class="gate-title">访问受限 / RESTRICTED</h2>
+    <p class="gate-sub">请输入用户名称与访问密码，通过校验后开启代码雨界面与编程导航集合口。</p>
+
+    <form id="gateForm" novalidate>
+      <div class="field">
+        <label for="username">用户名 / USER</label>
+        <input id="username" name="username" type="text" autocomplete="username" placeholder="请输入用户名称" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="password">密码 / PASS</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入访问密码">
+      </div>
+      <button class="btn-enter" type="submit">ENTER ▸</button>
+      <p class="gate-msg" id="gateMsg" role="status" aria-live="polite"></p>
+    </form>
+
+    <p class="gate-foot">// 每次刷新页面都需要重新校验<br>// 校验仅在本页前端完成，未连接任何后端服务</p>
+  </div>
+</div>
+
+<!-- SECTION: site -->
+<div id="site">
+  <div class="wrap">
+
+    <!-- SECTION: topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">C</div>
+        <div class="brand-txt">
+          <h1>CODEGATE 导航集合口</h1>
+          <p>dev portals · 已解锁</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="user-chip" id="userChip">user: —</span>
+        <button class="btn-ghost" id="lockBtn" type="button">锁定 / LOCK</button>
+      </div>
+    </header>
+
+    <!-- SECTION: controls -->
+    <div class="controls">
+      <div class="search-box">
+        <span>⌕</span>
+        <input id="search" type="search" placeholder="搜索站点、用途或标签，例如 node、文档、算法" autocomplete="off">
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <p class="count-line" id="countLine">—</p>
+
+    <!-- SECTION: grid -->
+    <main class="grid" id="grid"></main>
+
+    <footer class="foot">
+      <span>CODEGATE · 单文件前端页面，数据由页面内置</span>
+      <span id="clock">--:--:--</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+/* SECTION: config */
+var AUTH_USER = "嘉豪";
+var AUTH_PASS = "7777888899991111";
+
+var SITES = [
+  { n: "MDN Web Docs", u: "https://developer.mozilla.org/zh-CN/", c: "前端", t: "权威文档", d: "Web 标准与 API 最权威的参考文档，中文齐全。" },
+  { n: "Can I use", u: "https://caniuse.com/", c: "前端", t: "兼容性", d: "查询 CSS/JS 特性在各大浏览器与版本的支持情况。" },
+  { n: "CodePen", u: "https://codepen.io/", c: "前端", t: "在线演练", d: "在线写 HTML/CSS/JS 并即时预览，适合做小样与灵感收集。" },
+  { n: "Tailwind CSS", u: "https://tailwindcss.com/", c: "前端", t: "样式框架", d: "原子化 CSS 框架官方文档，含组件示例与配置说明。" },
+  { n: "React", u: "https://react.dev/", c: "前端", t: "框架", d: "React 官方文档与 Hooks 教程，示例可直接在线运行。" },
+  { n: "Vue 3", u: "https://cn.vuejs.org/", c: "前端", t: "框架", d: "Vue 官方中文文档，含组合式 API 与生态指引。" },
+  { n: "Vite", u: "https://cn.vitejs.dev/", c: "前端", t: "构建工具", d: "前端构建与开发服务器工具，配置说明与插件生态。" },
+  { n: "TypeScript", u: "https://www.typescriptlang.org/zh/", c: "前端", t: "语言", d: "TypeScript 官方手册与 Playground 在线类型实验。" },
+
+  { n: "Node.js", u: "https://nodejs.org/zh-cn", c: "后端", t: "运行时", d: "Node.js 官方站点，下载、LTS 说明与 API 文档。" },
+  { n: "Python 文档", u: "https://docs.python.org/zh-cn/3/", c: "后端", t: "语言", d: "Python 官方中文文档，标准库与语言参考。" },
+  { n: "Go 语言中文网", u: "https://studygolang.com/", c: "后端", t: "语言", d: "Go 中文社区，教程、标准库手册与项目实践。" },
+  { n: "Rust 中文", u: "https://www.rust-lang.org/zh-CN/", c: "后端", t: "语言", d: "Rust 官方中文入口，含 Book 与安装指南。" },
+  { n: "Spring", u: "https://spring.io/", c: "后端", t: "框架", d: "Java 生态主流框架官网，指南与项目文档。" },
+  { n: "PHP 手册", u: "https://www.php.net/manual/zh/", c: "后端", t: "语言", d: "PHP 官方中文手册，函数索引与示例。" },
+  { n: "PostgreSQL", u: "https://www.postgresql.org/docs/", c: "后端", t: "数据库", d: "PostgreSQL 官方文档，SQL 语法与运维配置。" },
+  { n: "MySQL 文档", u: "https://dev.mysql.com/doc/", c: "后端", t: "数据库", d: "MySQL 官方参考手册与版本特性说明。" },
+  { n: "Redis", u: "https://redis.io/docs/latest/", c: "后端", t: "数据库", d: "Redis 命令参考与数据结构、持久化说明。" },
+
+  { n: "GitHub", u: "https://github.com/", c: "工具", t: "代码托管", d: "全球最大代码托管平台，开源项目与 Actions。" },
+  { n: "GitLab", u: "https://gitlab.com/", c: "工具", t: "代码托管", d: "集成 CI/CD 的代码托管平台，支持私有仓库。" },
+  { n: "Gitee 码云", u: "https://gitee.com/", c: "工具", t: "代码托管", d: "国内代码托管平台，访问速度较快。" },
+  { n: "Docker Hub", u: "https://hub.docker.com/", c: "工具", t: "容器", d: "官方镜像仓库，查找与拉取常用基础镜像。" },
+  { n: "npm", u: "https://www.npmjs.com/", c: "工具", t: "包管理", d: "JavaScript 包仓库，检索依赖与版本信息。" },
+  { n: "Postman", u: "https://www.postman.com/", c: "工具", t: "接口调试", d: "API 调试与集合管理，支持环境变量与自动化。" },
+  { n: "Regex101", u: "https://regex101.com/", c: "工具", t: "正则", d: "正则表达式在线调试，逐段解释匹配过程。" },
+  { n: "JSON 在线解析", u: "https://www.json.cn/", c: "工具", t: "格式化", d: "JSON 格式化、压缩与结构校验。" },
+  { n: "DevDocs", u: "https://devdocs.io/", c: "工具", t: "文档聚合", d: "把多套技术文档聚合在一个界面里离线查阅。" },
+  { n: "Carbon", u: "https://carbon.now.sh/", c: "工具", t: "代码截图", d: "把代码片段导出成漂亮的图片，适合分享。" },
+
+  { n: "通义千问", u: "https://tongyi.aliyun.com/", c: "AI", t: "大模型", d: "阿里云大模型助手，支持写作、编码与长文档。" },
+  { n: "Claude", u: "https://claude.ai/", c: "AI", t: "大模型", d: "Anthropic 的对话助手，长文本与代码理解见长。" },
+  { n: "ChatGPT", u: "https://chatgpt.com/", c: "AI", t: "大模型", d: "OpenAI 对话助手，通用问答与代码生成。" },
+  { n: "Hugging Face", u: "https://huggingface.co/", c: "AI", t: "模型社区", d: "开源模型与数据集托管，含在线推理试用。" },
+  { n: "ModelScope 魔搭", u: "https://modelscope.cn/", c: "AI", t: "模型社区", d: "国内开源模型社区，模型下载与 Notebook 环境。" },
+  { n: "GitHub Copilot", u: "https://github.com/features/copilot", c: "AI", t: "编码助手", d: "编辑器内的 AI 代码补全与对话式编程助手。" },
+
+  { n: "Stack Overflow", u: "https://stackoverflow.com/", c: "社区", t: "问答", d: "全球最大的编程问答社区，报错排查首选。" },
+  { n: "掘金", u: "https://juejin.cn/", c: "社区", t: "中文社区", d: "中文技术社区，前端与工程实践文章较多。" },
+  { n: "V2EX", u: "https://www.v2ex.com/", c: "社区", t: "中文社区", d: "技术与生活话题讨论区，行业动态常在此发酵。" },
+  { n: "SegmentFault", u: "https://segmentfault.com/", c: "社区", t: "中文问答", d: "中文技术问答与专栏，偏实战问题。" },
+  { n: "Hacker News", u: "https://news.ycombinator.com/", c: "社区", t: "资讯", d: "海外技术圈资讯聚合，创业与工程话题密集。" },
+  { n: "GitHub Trending", u: "https://github.com/trending", c: "社区", t: "趋势", d: "按语言与周期查看当日热门开源项目。" },
+
+  { n: "LeetCode 力扣", u: "https://leetcode.cn/", c: "学习", t: "算法", d: "算法题库与周赛，面试高频题集中地。" },
+  { n: "牛客网", u: "https://www.nowcoder.com/", c: "学习", t: "求职", d: "笔试真题、面经与校招信息汇总。" },
+  { n: "菜鸟教程", u: "https://www.runoob.com/", c: "学习", t: "入门", d: "各语言快速入门教程，示例直白易查。" },
+  { n: "廖雪峰的官方网站", u: "https://liaoxuefeng.com/", c: "学习", t: "教程", d: "系统化中文教程，Python、Java、Git 等成体系。" },
+  { n: "阮一峰的网络日志", u: "https://www.ruanyifeng.com/blog/", c: "学习", t: "博客", d: "技术随笔与每周科技动态，偏原理与视野。" },
+  { n: "freeCodeCamp", u: "https://www.freecodecamp.org/chinese/", c: "学习", t: "课程", d: "免费编程课程与认证，边学边做项目。" }
+];
+
+/* SECTION: auth logic */
+(function () {
+  var gate = document.getElementById("gate");
+  var gateCard = document.getElementById("gateCard");
+  var form = document.getElementById("gateForm");
+  var msg = document.getElementById("gateMsg");
+  var userInput = document.getElementById("username");
+  var passInput = document.getElementById("password");
+  var userChip = document.getElementById("userChip");
+  var tries = 0;
+
+  function unlock(name) {
+    msg.textContent = "校验通过，正在加载界面…";
+    msg.classList.add("is-ok");
+    userInput.disabled = true;
+    passInput.disabled = true;
+
+    setTimeout(function () {
+      gate.classList.add("is-closed");
+      document.body.classList.add("is-unlocked");
+      userChip.textContent = "user: " + name;
+      startRain();
+      setTimeout(function () { gate.setAttribute("aria-hidden", "true"); }, 700);
+    }, 380);
+  }
+
+  function fail(text) {
+    tries += 1;
+    msg.classList.remove("is-ok");
+    msg.textContent = text + "（第 " + tries + " 次尝试）";
+    gateCard.classList.remove("shake");
+    void gateCard.offsetWidth;
+    gateCard.classList.add("shake");
+    passInput.value = "";
+    passInput.focus();
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var u = userInput.value.trim();
+    var p = passInput.value;
+
+    if (!u || !p) {
+      msg.classList.remove("is-ok");
+      msg.textContent = "用户名与密码都不能为空。";
+      return;
+    }
+    if (u !== AUTH_USER) {
+      fail("用户名不存在，访问被拒绝。");
+      return;
+    }
+    if (p !== AUTH_PASS) {
+      fail("密码错误，访问被拒绝。");
+      return;
+    }
+    unlock(u);
+  });
+
+  document.getElementById("lockBtn").addEventListener("click", function () {
+    document.body.classList.remove("is-unlocked");
+    gate.classList.remove("is-closed");
+    gate.removeAttribute("aria-hidden");
+    userInput.disabled = false;
+    passInput.disabled = false;
+    userInput.value = "";
+    passInput.value = "";
+    msg.textContent = "";
+    msg.classList.remove("is-ok");
+    userInput.focus();
+  });
+
+  userInput.focus();
+})();
+
+/* SECTION: code rain */
+var rainStarted = false;
+function startRain() {
+  if (rainStarted) return;
+  rainStarted = true;
+
+  var canvas = document.getElementById("rain");
+  var ctx = canvas.getContext("2d");
+  var glyphs = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン{}[]()<>=+-*/;:._$#&|!".split("");
+  var fontSize = 15;
+  var columns = 0;
+  var drops = [];
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fontSize = w < 600 ? 13 : 15;
+    columns = Math.ceil(w / fontSize);
+    drops = [];
+    for (var i = 0; i < columns; i++) {
+      drops.push(Math.random() * -40);
+    }
+  }
+
+  var last = 0;
+  function frame(ts) {
+    if (!last) last = ts;
+    if (ts - last < 46) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    last = ts;
+
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+
+    ctx.fillStyle = "rgba(5, 7, 10, 0.13)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = fontSize + "px monospace";
+
+    for (var i = 0; i < drops.length; i++) {
+      var ch = glyphs[(Math.random() * glyphs.length) | 0];
+      var x = i * fontSize;
+      var y = drops[i] * fontSize;
+      if (y > 0 && y < h + fontSize) {
+        ctx.fillStyle = "rgba(0, 255, 156, 0.92)";
+        ctx.fillText(ch, x, y);
+        ctx.fillStyle = "rgba(0, 255, 156, 0.14)";
+        ctx.fillText(ch, x, y - fontSize);
+      }
+      drops[i] += 1;
+      if (y > h && Math.random() > 0.975) {
+        drops[i] = -Math.random() * 20;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+  requestAnimationFrame(frame);
+}
+
+/* SECTION: nav rendering */
+(function () {
+  var grid = document.getElementById("grid");
+  var chipsBox = document.getElementById("chips");
+  var search = document.getElementById("search");
+  var countLine = document.getElementById("countLine");
+
+  var CATS = ["全部", "前端", "后端", "工具", "AI", "社区", "学习"];
+  var currentCat = "全部";
+  var keyword = "";
+
+  CATS.forEach(function (cat) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (cat === "全部" ? " is-active" : "");
+    b.textContent = cat;
+    b.addEventListener("click", function () {
+      currentCat = cat;
+      Array.prototype.forEach.call(chipsBox.children, function (el) {
+        el.classList.toggle("is-active", el.textContent === cat);
+      });
+      render();
+    });
+    chipsBox.appendChild(b);
+  });
+
+  function render() {
+    var kw = keyword.toLowerCase();
+    var list = SITES.filter(function (s) {
+      var catOk = currentCat === "全部" || s.c === currentCat;
+      if (!catOk) return false;
+      if (!kw) return true;
+      var hay = (s.n + " " + s.d + " " + s.t + " " + s.c).toLowerCase();
+      return hay.indexOf(kw) !== -1;
+    });
+
+    grid.textContent = "";
+
+    if (!list.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "没有匹配的站点，换个关键词试试。（当前分类：" + currentCat + "）";
+      grid.appendChild(empty);
+    } else {
+      list.forEach(function (s) {
+        var a = document.createElement("a");
+        a.className = "card";
+        a.href = s.u;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+
+        var icon = document.createElement("div");
+        icon.className = "card-icon";
+        icon.textContent = s.n.charAt(0).toUpperCase();
+
+        var body = document.createElement("div");
+        body.className = "card-body";
+
+        var name = document.createElement("p");
+        name.className = "card-name";
+        name.textContent = s.n;
+
+        var desc = document.createElement("p");
+        desc.className = "card-desc";
+        desc.textContent = s.d;
+
+        var tag = document.createElement("span");
+        tag.className = "card-tag";
+        tag.textContent = s.c + " · " + s.t;
+
+        body.appendChild(name);
+        body.appendChild(desc);
+        body.appendChild(tag);
+        a.appendChild(icon);
+        a.appendChild(body);
+        grid.appendChild(a);
+      });
+    }
+
+    countLine.textContent = ">> 显示 " + list.length + " / " + SITES.length + " 个站点 · 分类：" + currentCat + (kw ? " · 关键词：" + keyword : "");
+  }
+
+  search.addEventListener("input", function () {
+    keyword = search.value.trim();
+    render();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== search && document.body.classList.contains("is-unlocked")) {
+      e.preventDefault();
+      search.focus();
+    }
+  });
+
+  render();
+
+  var clock = document.getElementById("clock");
+  function tick() {
+    var d = new Date();
+    var p = function (v) { return v < 10 ? "0" + v : String(v); };
+    clock.textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
